@@ -785,6 +785,159 @@ function testSendVideoAvailabilityNotification() {
   Logger.log(JSON.stringify(result, null, 2));
 }
 
+const COURSE_COMPLETION_TEST_RECIPIENT = 'hrishi@hallticket.in';
+
+function testCourseCompletionEmail() {
+  const recipient = String(COURSE_COMPLETION_TEST_RECIPIENT || '').trim();
+  if (!recipient) {
+    throw new Error(
+      'Configure COURSE_COMPLETION_TEST_RECIPIENT with your own email address before running this test.'
+    );
+  }
+
+  const settings = getCourseConfiguration();
+  const result = sendCourseCompletionEmail_(
+    recipient,
+    'Sample Subscriber',
+    settings
+  );
+
+  Logger.log('Course completion test email sent to: ' + result.recipient);
+  Logger.log('Course completion test email subject: ' + result.subject);
+  return result;
+}
+
+function testCourseCompletionDecision() {
+  const ineligibleEnrolments = [
+    {
+      name: 'EmailVerified is FALSE',
+      enrolment: { emailVerified: false, paymentVerified: true }
+    },
+    {
+      name: 'PaymentVerified is FALSE',
+      enrolment: { emailVerified: true, paymentVerified: false }
+    }
+  ];
+
+  ineligibleEnrolments.forEach(testCase => {
+    if (isEnrolmentEligibleForVideoAccess_(testCase.enrolment)) {
+      throw new Error(
+        'Course completion eligibility test failed (' + testCase.name + ').'
+      );
+    }
+  });
+
+  const grantCases = [
+    { name: 'no historical grants', records: [], expected: false },
+    {
+      name: 'at least one historical grant for this enrolment',
+      records: [
+        ['VS-TEST', 1, new Date()],
+        ['VS-OTHER', 2, new Date()]
+      ],
+      expected: true
+    },
+    {
+      name: 'grant for another enrolment does not count',
+      records: [['VS-OTHER', 1, new Date()]],
+      expected: false
+    }
+  ];
+
+  grantCases.forEach(testCase => {
+    const hasGrant = hasSuccessfulHistoricalVideoGrant_(
+      'VS-TEST',
+      testCase.records,
+      0,
+      2
+    );
+
+    if (hasGrant !== testCase.expected) {
+      throw new Error(
+        'Historical grant test failed (' + testCase.name + '): expected ' +
+        testCase.expected + ', got ' + hasGrant
+      );
+    }
+  });
+
+  const cases = [
+    {
+      name: 'email verification is false',
+      args: ['PENDING', 1, false, true, true, false, 3],
+      expected: 'NOT_ELIGIBLE'
+    },
+    {
+      name: 'payment verification is false',
+      args: ['PENDING', 1, false, true, true, false, 3],
+      expected: 'NOT_ELIGIBLE'
+    },
+    {
+      name: 'no historical grants suppress completion',
+      args: ['PENDING', 1, true, false, true, false, 3],
+      expected: 'NO_HISTORICAL_GRANT'
+    },
+    {
+      name: 'one historical grant permits completion when otherwise complete',
+      args: ['PENDING', 1, true, true, true, false, 3],
+      expected: 'READY'
+    },
+    {
+      name: 'later videos remain unexpired',
+      args: ['PENDING', 1, true, true, false, false, 3],
+      expected: 'VIDEOS_REMAINING'
+    },
+    {
+      name: 'all completion conditions are satisfied with historical access',
+      args: ['PENDING', 1, true, true, true, false, 3],
+      expected: 'READY'
+    },
+    {
+      name: 'completion email already sent',
+      args: ['SENT', 1, true, true, true, false, 3],
+      expected: 'ALREADY_SENT'
+    },
+    {
+      name: 'viewer access remains',
+      args: ['PENDING', 1, true, true, true, true, 3],
+      expected: 'VIEWER_ACCESS_REMAINS'
+    },
+    {
+      name: 'duplicate enrolments share an email',
+      args: ['PENDING', 2, true, true, true, false, 3],
+      expected: 'DUPLICATE_EMAIL'
+    },
+    {
+      name: 'interrupted send is not retried',
+      args: ['SENDING', 1, true, true, true, false, 3],
+      expected: 'SEND_IN_PROGRESS'
+    },
+    {
+      name: 'send error requires inspection',
+      args: ['ERROR', 1, true, true, true, false, 3],
+      expected: 'REQUIRES_INSPECTION'
+    }
+  ];
+
+  cases.forEach(testCase => {
+    const decision = getCourseCompletionDecision_.apply(
+      null,
+      testCase.args
+    );
+
+    if (decision.reason !== testCase.expected) {
+      throw new Error(
+        'Course completion test failed (' + testCase.name + '): ' +
+        'expected ' + testCase.expected + ', got ' + decision.reason
+      );
+    }
+  });
+
+  const totalCases = cases.length + grantCases.length +
+    ineligibleEnrolments.length;
+  Logger.log('Course completion tests passed: ' + totalCases);
+  return totalCases;
+}
+
 
 function testIntegratedVideoAccessAndNotification() {
   const result = reconcileEnrolmentVideoAccess(

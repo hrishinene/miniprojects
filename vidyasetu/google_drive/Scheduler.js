@@ -28,6 +28,8 @@ function runVideoAccessScheduler() {
       return;
     }
 
+    let enrolmentProcessingFailed = false;
+
     videos.forEach(video => {
       try {
         const result = reconcileEnrolmentVideoAccess(
@@ -64,6 +66,7 @@ function runVideoAccessScheduler() {
 
       } catch (error) {
         failed++;
+        enrolmentProcessingFailed = true;
 
         Logger.log(
           'FAILED | ' +
@@ -73,6 +76,30 @@ function runVideoAccessScheduler() {
         );
       }
     });
+
+    if (!enrolmentProcessingFailed) {
+      try {
+        const completion = sendCourseCompletionNotification_(
+          enrolment.enrolmentId
+        );
+        Logger.log(
+          enrolment.enrolmentId +
+          ' | Course completion email: ' + completion.status +
+          (completion.reason ? ' (' + completion.reason + ')' : '')
+        );
+      } catch (error) {
+        failed++;
+        Logger.log(
+          'COURSE COMPLETION CHECK FAILED | ' +
+          enrolment.enrolmentId + ' | ' + error.message
+        );
+      }
+    } else {
+      Logger.log(
+        enrolment.enrolmentId +
+        ' | Course completion check skipped because video processing failed.'
+      );
+    }
   });
 
   Logger.log('------------------------------');

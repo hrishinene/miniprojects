@@ -148,7 +148,9 @@ function initialiseEnrolmentWithLock_(
     EnrolmentStatus: 'PENDING_VERIFICATION',
     LastProcessed: new Date(),
     CertificateID: '',
-    CertificateURL: ''
+    CertificateURL: '',
+    CourseCompletionEmailStatus: 'PENDING',
+    CourseCompletionEmailSentAt: ''
   };
 
   Object.keys(values).forEach(key => {

@@ -43,7 +43,9 @@ function initialiseCourse() {
       'EnrolmentStatus',
       'LastProcessed',
       'CertificateID',
-      'CertificateURL'
+      'CertificateURL',
+      'CourseCompletionEmailStatus',
+      'CourseCompletionEmailSentAt'
     ];
     const groupConfigurationHeaders = [
       'BatchID',
