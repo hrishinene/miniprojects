@@ -2,41 +2,41 @@
 
 ## Purpose
 
-Add a new registration group to an existing VidyaSetu course, without creating a new course or installing additional triggers.
+Add a new registration group to an existing VidyaSetu course, without creating a new course or separately installing triggers.
 
 ## 1. Prerequisites
 
-- [ ] Existing course is configured and initialised.
-- [ ] Central Registration spreadsheet exists.
-- [ ] Existing Group Registration Form is available for duplication.
-- [ ] Course Readiness check passes.
+- **VERIFY:** Existing course is configured and initialised.
+- **VERIFY:** Central Registration spreadsheet exists.
+- **VERIFY:** Existing Group Registration Form is available for duplication.
+- **VERIFY:** Course Readiness check passes.
 
 ## 2. Create the Group Registration Form
 
-- [ ] Open an existing working Group Registration Form.
-- [ ] Select Make a copy.
-- [ ] Place the new Form inside the course folder.
-- [ ] Rename the Form file, removing the `Copy of` prefix.
-- [ ] Update the Form title to identify the new group.
-- [ ] Update the description with the group's course start date.
-- [ ] Preserve the existing questions and required settings.
-- [ ] Preserve the payment screenshot upload question and its settings.
+- [ ] **ACTION:** Open an existing working Group Registration Form.
+- [ ] **ACTION:** Select Make a copy.
+- [ ] **ACTION:** Place the new Form inside the course folder.
+- [ ] **ACTION:** Rename the Form file, removing the `Copy of` prefix.
+- [ ] **ACTION:** Update the Form title to identify the new group.
+- [ ] **ACTION:** Update the description with the group's course start date.
+- [ ] **ACTION:** Preserve the existing questions and required settings.
+- [ ] **ACTION:** Preserve the payment screenshot upload question and its settings.
 
 ## 3. Link the Form to Registration Spreadsheet
 
-- [ ] Open the new Form and select Responses.
-- [ ] Select Link to Sheets.
-- [ ] Choose Select existing spreadsheet.
-- [ ] Select the course's existing central Registration spreadsheet.
-- [ ] Confirm linking.
-- [ ] Verify that Google Forms creates a new response tab.
-- [ ] Record the exact response tab name (e.g. `Form Responses 3`).
+- [ ] **ACTION:** Open the new Form and select Responses.
+- [ ] **ACTION:** Select Link to Sheets.
+- [ ] **ACTION:** Choose Select existing spreadsheet.
+- [ ] **ACTION:** Select the course's existing central Registration spreadsheet.
+- [ ] **ACTION:** Confirm linking.
+- **VERIFY:** Confirm that Google Forms creates a new response tab.
+- [ ] **ACTION:** Record the exact response tab name (e.g. `Form Responses 3`).
 
 **Important:** Do not create a separate Registration spreadsheet for the new group.
 
 ## 4. Configure Group Configuration
 
-Open the `Group Configuration` tab in the central Registration spreadsheet and add a new row.
+- [ ] **ACTION:** Open the `Group Configuration` tab in the central Registration spreadsheet and add a new row.
 
 | Column | Required value |
 |---|---|
@@ -46,75 +46,74 @@ Open the `Group Configuration` tab in the central Registration spreadsheet and a
 | Status | `Open` |
 | Response Sheet Name | Exact name of the newly created response tab |
 
-Verify:
-- [ ] BatchID is unique within the course.
-- [ ] FormID belongs to the new Form.
-- [ ] Status is exactly `Open` (case-sensitive).
-- [ ] Response Sheet Name matches the response tab exactly.
-- [ ] Save the spreadsheet.
+**VERIFY:** BatchID is unique within the course.
+**VERIFY:** FormID belongs to the new Form.
+**VERIFY:** Status is exactly `Open` (case-sensitive).
+**VERIFY:** Response Sheet Name matches the response tab exactly.
+- [ ] **ACTION:** Save the spreadsheet.
 
-## 5. Run Initialisation
+## 5. Run Course Initialization
 
-In the existing course's bound Apps Script project:
+After the new group row is saved, use the initialization step below in the existing course's bound Apps Script project.
 
-- [ ] Run `initialiseCourse()`.
-- [ ] Confirm successful execution.
-- [ ] Open the new response tab.
-- [ ] Confirm that the `Processed` column has been added.
+- [ ] **ACTION:** Run `courseInitialization()` from `google_drive/Installation.js`.
+- **VERIFY:** Confirm the returned status and execution log indicate initialization succeeded.
+- [ ] **ACTION:** Open the new response tab.
+- **VERIFY:** Confirm `Processed` is present.
 
-Initialisation is idempotent and can be run again safely. Do not add the `Processed` column manually.
+This function calls `initialiseCourse()` from `google_drive/Initialisation.js`, validates the configured group, ensures the response tab has `Processed`, installs or preserves the course triggers, and runs readiness. It is idempotent; do not run `initialiseCourse()` separately or add the `Processed` column manually.
 
 ## 6. Run Course Readiness
 
-- [ ] Run the Course Readiness check.
-- [ ] Confirm Group Configuration validation passes.
-- [ ] Confirm the new group is recognised.
-- [ ] Confirm the new Form is linked to the correct Registration spreadsheet.
-- [ ] Confirm the response tab and required headers are valid.
-- [ ] Confirm the overall result is `COURSE READY`.
+`courseInitialization()` from `google_drive/Installation.js` runs `runCourseReadinessCheck()` from `google_drive/CourseReadiness.js` automatically.
+
+- **VERIFY:** Review the initialization result and confirm Group Configuration validation passes.
+- **VERIFY:** Confirm the new group is recognised, its Form destination is the correct Registration spreadsheet, and its response tab has the required headers.
+- **VERIFY:** Confirm readiness reports `COURSE READY`.
+- [ ] **ACTION:** For a separate diagnostic run, run `runCourseReadinessCheck()` from `google_drive/CourseReadiness.js`.
 
 ## 7. Test Group Registration
 
-Submit one test registration using an accessible email address.
+- [ ] **ACTION:** Submit one test registration using a designated, accessible test email address.
 
-- [ ] Open the new Group Registration Form.
-- [ ] Submit the required information.
-- [ ] Upload a payment screenshot.
-- [ ] Submit the Form.
+- [ ] **ACTION:** Open the new Group Registration Form.
+- [ ] **ACTION:** Submit the required information.
+- [ ] **ACTION:** Upload a payment screenshot.
+- [ ] **ACTION:** Submit the Form.
 
-Verify the new response tab:
+**VERIFY — new response tab:**
 
-- [ ] New response row appears.
-- [ ] `Processed` becomes `TRUE`.
+- **VERIFY:** New response row appears.
+- **VERIFY:** `Processed` becomes `TRUE`.
 
-Verify central `Form Responses 1`:
+**VERIFY — central `Form Responses 1`:**
 
-- [ ] Corresponding enrolment is created.
-- [ ] RegistrationMode is `Group`.
-- [ ] BatchID matches the new group.
-- [ ] EnrolmentID is generated.
-- [ ] EmailVerified is initially `FALSE`.
-- [ ] PaymentVerified is initially `FALSE`.
+- **VERIFY:** Corresponding enrolment is created.
+- **VERIFY:** RegistrationMode is `Group`.
+- **VERIFY:** BatchID matches the new group.
+- **VERIFY:** EnrolmentID is generated.
+- **VERIFY:** EmailVerified is initially `FALSE`.
+- **VERIFY:** PaymentVerified is initially `FALSE`.
 
 ## 8. Test Email Verification
 
-- [ ] Verification email reaches the test email address.
-- [ ] Open the verification link.
-- [ ] Verification succeeds.
-- [ ] EmailVerified becomes `TRUE`.
-- [ ] EnrolmentStatus changes to `PENDING_PAYMENT`.
+- **VERIFY:** Verification email reaches the test email address.
+- [ ] **ACTION:** Open the verification link.
+- **VERIFY:** Confirm verification succeeds.
+- **VERIFY:** EmailVerified becomes `TRUE`.
+- **VERIFY:** EnrolmentStatus changes to `PENDING_PAYMENT`.
 
 ## 9. Test Payment Approval and Video Access
 
 For the first test of a new group, complete the full journey:
 
-- [ ] Admin sets PaymentVerified to `TRUE`.
-- [ ] Existing scheduler processes the enrolment.
-- [ ] Video access permissions are granted.
-- [ ] Video Access Log records the grant.
-- [ ] Student receives the video access notification.
-- [ ] Support account receives the appropriate notification.
-- [ ] Student can open and play the video.
+- [ ] **ACTION:** Admin sets PaymentVerified to `TRUE` after confirming payment.
+- **VERIFY:** Existing scheduler processes the enrolment.
+- **VERIFY:** Video access permissions are granted.
+- **VERIFY:** Video Access Log records the grant.
+- **VERIFY:** Student receives the video access notification.
+- **VERIFY:** Support account receives the scheduler summary notification when access changes.
+- **VERIFY:** Student can open and play the video.
 
 ## 10. What Does NOT Need to Be Repeated?
 
@@ -122,12 +121,17 @@ Adding another group to an existing course does not require:
 
 - Creating another Registration spreadsheet.
 - Creating another Course Settings spreadsheet.
-- Updating InstallationConfig.js.
+- Editing `InstallationConfig.js` or Script Properties manually; installation values are read from the course Settings sheet.
 - Deploying another verification Web App.
-- Installing another registration trigger.
-- Installing another scheduler trigger.
+- Manually installing another registration trigger.
+- Manually installing another scheduler trigger.
 
-The existing course-level triggers handle submissions and video scheduling for all groups. All groups share the same verification Web App.
+The trigger installers handle their triggers separately:
+
+- `installRegistrationTrigger()` in `google_drive/Installation.js` leaves a single trigger untouched when its handler, Registration spreadsheet source, and form-submit event are correct. If the handler has duplicate or incorrect triggers, it preserves a correct one when available; otherwise it creates a correct replacement before deleting the other triggers for that handler.
+- `installSchedulerTrigger()` in `google_drive/Installation.js` keeps one existing clock trigger and removes other triggers for that handler. If no clock trigger exists, it creates a five-minute trigger before removing other triggers for that handler. Apps Script does not expose the interval of an existing clock trigger, so the installer cannot verify or correct that interval.
+
+Those triggers handle submissions and video scheduling for all groups. All groups share the same verification Web App.
 
 ## 11. Important Notes and Known Limitations
 
@@ -136,9 +140,9 @@ The existing course-level triggers handle submissions and video scheduling for a
 The behaviour when the same email address has multiple enrolments in one course is currently under investigation. We have identified a conflict between per-enrolment access logs and Google Drive's user/file-based permissions.
 
 Until that issue is resolved:
-- Use a unique test email address for each enrolment.
-- Avoid testing concurrent enrolments with the same email address.
-- Do not manually alter Drive permissions to work around scheduler errors.
+- [ ] **ACTION:** Use a unique test email address for each enrolment.
+- [ ] **ACTION:** Avoid testing concurrent enrolments with the same email address.
+- [ ] **ACTION:** Do not manually alter Drive permissions to work around scheduler errors.
 
 **Unexpected duplicate Forms:**
 
@@ -148,12 +152,12 @@ Additional `Copy of ...` Forms were observed in the Demo Course folder. Their or
 
 A new group is successfully configured when:
 
-1. Its Form is linked to the central Registration spreadsheet.
-2. Its Group Configuration entry is valid.
-3. Its response tab has the `Processed` column.
-4. Course Readiness passes.
-5. Test registration is transferred correctly to central Registration.
-6. Email verification succeeds.
+1. **VERIFY:** Its Form is linked to the central Registration spreadsheet.
+2. **VERIFY:** Its Group Configuration entry is valid.
+3. **VERIFY:** Its response tab has the `Processed` column.
+4. **VERIFY:** Course Readiness passes.
+5. **VERIFY:** Test registration is transferred correctly to central Registration.
+6. **VERIFY:** Email verification succeeds.
 
 Full functional sign-off additionally requires payment approval, video access and notification tests.
 

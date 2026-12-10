@@ -50,7 +50,7 @@ function prepareVerificationRequest(rowNumber) {
     const settings = getCourseConfiguration();
 
     const spreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
     );
 
     const sheet = spreadsheet.getSheetByName('Form Responses 1');
@@ -131,7 +131,7 @@ function recordVerificationEmailSent(rowNumber, tokenHash) {
 
   try {
     const spreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
     );
 
     const sheet = spreadsheet.getSheetByName('Form Responses 1');
@@ -189,7 +189,7 @@ function verifyEnrolmentEmail(enrolmentId, token) {
 
   try {
     const spreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
     );
 
     const sheet = spreadsheet.getSheetByName('Form Responses 1');
@@ -280,7 +280,7 @@ function sendVerificationEmail(rowNumber) {
   const settings = getCourseConfiguration();
 
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
   const sheet = spreadsheet.getSheetByName('Form Responses 1');
 

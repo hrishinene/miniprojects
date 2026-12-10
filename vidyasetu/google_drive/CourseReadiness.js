@@ -1,5 +1,191 @@
+/**
+ * Validates all configured group response forms and their response sheets.
+ * Empty rows are ignored; any partially populated row is an error.
+ */
+function validateGroupConfiguration_(registrationSpreadsheet, registrationSpreadsheetId) {
+  const sheet = registrationSpreadsheet.getSheetByName(
+    'Group Configuration'
+  );
+
+  if (!sheet) {
+    throw new Error('Group Configuration tab not found.');
+  }
+
+  const data = sheet.getDataRange().getValues();
+  const headers = data.length ? data[0] : [];
+  const requiredHeaders = [
+    'BatchID',
+    'FormID',
+    'Course Start Date',
+    'Status',
+    'Response Sheet Name'
+  ];
+  const missingHeaders = requiredHeaders.filter(
+    header => !headers.includes(header)
+  );
+
+  if (missingHeaders.length) {
+    throw new Error('Missing Group Configuration headers: ' +
+      missingHeaders.join(', '));
+  }
+
+  const columns = {};
+  headers.forEach((header, index) => {
+    columns[header] = index;
+  });
+
+  const configuredGroups = [];
+  let openGroupCount = 0;
+  const batchIdRows = {};
+  const responseHeaders = [
+    'Timestamp',
+    'नाव (Full Name)',
+    'मोबाईल क्रमांक (Mobile Number)',
+    'Email Address',
+    'फी भरल्याचा संदर्भ (Payment Screenshot)',
+    'Processed'
+  ];
+  const reservedSheetNames = [
+    'Form Responses 1',
+    'Group Configuration',
+    'Video Access Log'
+  ];
+
+  data.slice(1).forEach((row, index) => {
+    const isBlankRow = requiredHeaders.every(
+      key => row[columns[key]] === '' || row[columns[key]] === null
+    );
+    if (isBlankRow) return;
+
+    const sheetRow = index + 2;
+    const batchId = String(row[columns.BatchID] || '').trim();
+    const formId = String(row[columns.FormID] || '').trim();
+    const startDate = row[columns['Course Start Date']];
+    const statusValue = row[columns.Status];
+    const status = String(statusValue || '').trim();
+    const responseSheetValue = row[columns['Response Sheet Name']];
+    const responseSheetName = String(responseSheetValue || '').trim();
+    const missingFields = [];
+
+    if (!batchId) missingFields.push('BatchID');
+    if (!formId) missingFields.push('FormID');
+    if (!startDate) missingFields.push('Course Start Date');
+    if (!status) missingFields.push('Status');
+    if (!responseSheetName) missingFields.push('Response Sheet Name');
+
+    if (missingFields.length) {
+      throw new Error(
+        'Incomplete Group Configuration row ' + sheetRow +
+        '; missing: ' + missingFields.join(', ')
+      );
+    }
+
+    if (String(row[columns.BatchID]) !== batchId) {
+      throw new Error('BatchID has surrounding whitespace in row ' + sheetRow + '.');
+    }
+    if (batchIdRows[batchId]) {
+      throw new Error(
+        'Duplicate BatchID ' + batchId + ' in rows ' +
+        batchIdRows[batchId] + ' and ' + sheetRow + '.'
+      );
+    }
+    batchIdRows[batchId] = sheetRow;
+    if (String(row[columns.FormID]) !== formId) {
+      throw new Error('FormID has surrounding whitespace in row ' + sheetRow + '.');
+    }
+    if (String(responseSheetValue) !== responseSheetName) {
+      throw new Error(
+        'Response Sheet Name has surrounding whitespace in row ' + sheetRow + '.'
+      );
+    }
+    if (String(statusValue) !== status) {
+      throw new Error('Status has surrounding whitespace in row ' + sheetRow + '.');
+    }
+    if (reservedSheetNames.indexOf(responseSheetName) !== -1) {
+      throw new Error(
+        'Configured response sheet name is reserved for batch ' + batchId +
+        ': ' + responseSheetName
+      );
+    }
+    if (isNaN(new Date(startDate).getTime())) {
+      throw new Error(
+        'Invalid Course Start Date for batch ' + batchId + '.'
+      );
+    }
+
+    let formFile;
+    let form;
+    try {
+      formFile = DriveApp.getFileById(formId);
+      if (formFile.getMimeType() !== MimeType.GOOGLE_FORMS) {
+        throw new Error('Configured file is not a Google Form.');
+      }
+      form = FormApp.openById(formId);
+    } catch (error) {
+      throw new Error(
+        'Invalid Group Registration Form for batch ' + batchId +
+        ' (FormID: ' + formId + '): ' + error.message
+      );
+    }
+
+    const destinationId = form.getDestinationId();
+    if (!destinationId) {
+      throw new Error(
+        'Destination spreadsheet is not set for batch ' + batchId +
+        ' (FormID: ' + formId + ').'
+      );
+    }
+    if (destinationId !== registrationSpreadsheetId) {
+      throw new Error(
+        'Form destination mismatch for batch ' + batchId +
+        ' (FormID: ' + formId + '). Expected the Registration spreadsheet.'
+      );
+    }
+
+    const responseSheet = registrationSpreadsheet.getSheetByName(
+      responseSheetName
+    );
+    if (!responseSheet) {
+      throw new Error(
+        'Response tab not found for batch ' + batchId + ': ' +
+        responseSheetName
+      );
+    }
+
+    const lastColumn = responseSheet.getLastColumn();
+    const actualHeaders = lastColumn > 0
+      ? responseSheet.getRange(1, 1, 1, lastColumn).getValues()[0]
+      : [];
+    const missingResponseHeaders = responseHeaders.filter(
+      header => !actualHeaders.includes(header)
+    );
+    if (missingResponseHeaders.length) {
+      throw new Error(
+        'Missing response headers for batch ' + batchId +
+        ' in sheet ' + responseSheetName + ': ' +
+        missingResponseHeaders.join(', ')
+      );
+    }
+
+    if (status === 'Open') openGroupCount++;
+    configuredGroups.push({
+      batchId: batchId,
+      formId: formId,
+      courseStartDate: startDate,
+      status: status,
+      responseSheetName: responseSheetName
+    });
+  });
+
+  return {
+    groups: configuredGroups,
+    openGroupCount: openGroupCount
+  };
+}
+
 function runCourseReadinessCheck() {
   const results = [];
+  const installationConfig = getInstallationConfig_();
 
   function check(name, callback) {
     try {
@@ -20,17 +206,17 @@ function runCourseReadinessCheck() {
 
   // 1. Installation configuration
   check('Installation IDs', () => {
-    if (
-      !COURSE_SETTINGS_SPREADSHEET_ID ||
-      !REGISTRATION_SPREADSHEET_ID ||
-      !VIDEOS_FOLDER_ID ||
-      !VERIFICATION_WEB_APP_URL ||
-      !FLEXIBLE_REGISTRATION_FORM_ID
-    ) {
-      throw new Error('One or more installation values are missing.');
+    const missing = INSTALLATION_CONFIG_KEYS_.filter(
+      key => !installationConfig[key]
+    );
+    if (missing.length) {
+      throw new Error(
+        'Missing Script Properties: ' + missing.join(', ') +
+        '. Run bootstrapInstallationConfig().'
+      );
     }
 
-    return 'All five installation values are present.';
+    return 'All seven installation values are present in Script Properties.';
   });
 
   // 2. Course settings
@@ -52,7 +238,7 @@ function runCourseReadinessCheck() {
 
   check('Settings spreadsheet', () => {
     const spreadsheet = SpreadsheetApp.openById(
-      COURSE_SETTINGS_SPREADSHEET_ID
+      installationConfig.COURSE_SETTINGS_SPREADSHEET_ID
     );
 
     if (!spreadsheet.getSheetByName('Settings')) {
@@ -68,7 +254,7 @@ function runCourseReadinessCheck() {
 
   check('Registration spreadsheet', () => {
     registrationSpreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      installationConfig.REGISTRATION_SPREADSHEET_ID
     );
 
     return registrationSpreadsheet.getName();
@@ -93,7 +279,9 @@ function runCourseReadinessCheck() {
     'EnrolmentStatus',
     'LastProcessed',
     'CertificateID',
-    'CertificateURL'
+    'CertificateURL',
+    'CourseCompletionEmailStatus',
+    'CourseCompletionEmailSentAt'
   ];
 
   if (registrationSpreadsheet) {
@@ -166,7 +354,9 @@ function runCourseReadinessCheck() {
   // 5. Videos
 
   check('Videos folder and files', () => {
-    const folder = DriveApp.getFolderById(VIDEOS_FOLDER_ID);
+    const folder = DriveApp.getFolderById(
+      installationConfig.VIDEOS_FOLDER_ID
+    );
     const files = folder.getFiles();
 
     const videos = [];
@@ -212,28 +402,54 @@ function runCourseReadinessCheck() {
       videos.map(video => video.name).join(', ');
   });
 
-  // 6. Flexible registration, when enabled
+  check('Video download protection', () => {
+    const videos = getCourseVideos();
+    const unprotected = [];
+
+    videos.forEach(video => {
+      try {
+        const file = Drive.Files.get(
+          video.id,
+          {
+            fields: 'id,name,downloadRestrictions'
+          }
+        );
+        const effectiveRestriction = file.downloadRestrictions &&
+          file.downloadRestrictions.effectiveDownloadRestrictionWithContext;
+
+        if (!hasReaderDownloadRestriction_(effectiveRestriction)) {
+          unprotected.push(video.name + ' (File ID: ' + video.id + ')');
+        }
+      } catch (error) {
+        unprotected.push(
+          video.name + ' (File ID: ' + video.id + '; ' + error.message + ')'
+        );
+      }
+    });
+
+    if (unprotected.length) {
+      throw new Error(
+        'Effective reader download restriction is not enabled for: ' +
+        unprotected.join(', ')
+      );
+    }
+
+    return videos.length +
+      ' videos have effective reader download protection enabled.';
+  });
+
+  // 6. Flexible response structure is required in every registration mode.
 
   if (settings) {
-    const mode = String(settings['Registration Mode'])
-      .trim()
-      .toLowerCase();
+    check('Flexible Registration Form', () => {
+      validateFlexibleRegistrationPrerequisites_(
+        registrationSpreadsheet,
+        installationConfig.REGISTRATION_SPREADSHEET_ID,
+        installationConfig.FLEXIBLE_REGISTRATION_FORM_ID
+      );
 
-    if (mode === 'flexible' || mode === 'both') {
-      check('Flexible Registration Form', () => {
-        const form = FormApp.openById(
-          FLEXIBLE_REGISTRATION_FORM_ID
-        );
-
-        if (form.getDestinationId() !== REGISTRATION_SPREADSHEET_ID) {
-          throw new Error(
-            'Form is not linked to the central Registration spreadsheet.'
-          );
-        }
-
-        return 'Form exists and is linked to the correct spreadsheet.';
-      });
-    }
+      return 'Form is valid, has the expected response headers, and is linked to the central Registration spreadsheet.';
+    });
   }
   // 6.1. Group registration, when enabled
 
@@ -244,124 +460,22 @@ function runCourseReadinessCheck() {
 
     if (mode === 'group' || mode === 'both') {
       check('Group Configuration', () => {
-        const sheet = registrationSpreadsheet.getSheetByName(
-          'Group Configuration'
+        const validation = validateGroupConfiguration_(
+          registrationSpreadsheet,
+          installationConfig.REGISTRATION_SPREADSHEET_ID
         );
 
-        if (!sheet) {
-          throw new Error('Group Configuration tab not found.');
-        }
-
-        const data = sheet.getDataRange().getValues();
-        const headers = data[0];
-
-        const requiredHeaders = [
-          'BatchID',
-          'FormID',
-          'Course Start Date',
-          'Status',
-          'Response Sheet Name'
-        ];
-
-        const missing = requiredHeaders.filter(
-          header => !headers.includes(header)
-        );
-
-        if (missing.length) {
-          throw new Error('Missing headers: ' + missing.join(', '));
-        }
-
-        if (data.length < 2) {
+        if (!validation.groups.length) {
           throw new Error('No group batches configured.');
         }
-
-        const columns = {};
-        headers.forEach((header, index) => {
-          columns[header] = index;
-        });
-
-        const batches = data.slice(1).filter(
-          row => row[columns['BatchID']]
-        );
-
-        if (!batches.length) {
-          throw new Error('No group batches configured.');
-        }
-
-        batches.forEach(batch => {
-          const batchId = batch[columns['BatchID']];
-          const formId = batch[columns['FormID']];
-          const responseSheetName =
-            batch[columns['Response Sheet Name']];
-
-          if (!formId || !responseSheetName) {
-            throw new Error(
-              'Incomplete configuration for batch ' + batchId
-            );
-          }
-
-          const formFile = DriveApp.getFileById(formId);
-
-          if (formFile.getMimeType() !== MimeType.GOOGLE_FORMS) {
-            throw new Error(
-              'Configured Form ID is not a Google Form: ' + batchId
-            );
-          }
-
-          const form = FormApp.openById(formId);
-          const destinationId = form.getDestinationId();
-
-          if (!destinationId) {
-            throw new Error(
-              'Destination spreadsheet is not set for batch ' +
-              batchId + ' (FormID: ' + formId + ').'
-            );
-          }
-
-          if (destinationId !== REGISTRATION_SPREADSHEET_ID) {
-            throw new Error(
-              'Form destination mismatch for batch ' + batchId +
-              ' (FormID: ' + formId + '). Expected the Registration spreadsheet.'
-            );
-          }
-
-          const responseSheet = registrationSpreadsheet
-            .getSheetByName(responseSheetName);
-
-          if (!responseSheet) {
-            throw new Error(
-              'Response tab not found: ' + responseSheetName
-            );
-          }
-
-          const responseLastColumn = responseSheet.getLastColumn();
-          const responseHeaders = responseLastColumn > 0
-            ? responseSheet
-              .getRange(1, 1, 1, responseLastColumn)
-              .getValues()[0]
-            : [];
-          const requiredResponseHeaders = [
-            'Timestamp',
-            'नाव (Full Name)',
-            'मोबाईल क्रमांक (Mobile Number)',
-            'Email Address',
-            'फी भरल्याचा संदर्भ (Payment Screenshot)',
-            'Processed'
-          ];
-          const missingResponseHeaders = requiredResponseHeaders.filter(
-            header => !responseHeaders.includes(header)
+        if (!validation.openGroupCount) {
+          throw new Error(
+            'At least one configured group must have Status exactly Open.'
           );
+        }
 
-          if (missingResponseHeaders.length) {
-            throw new Error(
-              'Missing response headers for batch ' + batchId +
-              ' in sheet ' + responseSheetName + ': ' +
-              missingResponseHeaders.join(', ')
-            );
-          }
-        });
-
-        return batches.length + ' group batch(es) validated.';
+        return validation.groups.length + ' group batch(es) validated; ' +
+          validation.openGroupCount + ' are open.';
       });
     } else if (mode !== 'flexible') {
       results.push({
@@ -403,7 +517,8 @@ function runCourseReadinessCheck() {
     }
 
     if (
-      trigger.getTriggerSourceId() !== REGISTRATION_SPREADSHEET_ID
+      trigger.getTriggerSourceId() !==
+      installationConfig.REGISTRATION_SPREADSHEET_ID
     ) {
       throw new Error('Registration trigger points to the wrong spreadsheet.');
     }
@@ -448,7 +563,9 @@ function runCourseReadinessCheck() {
   // Advanced Drive API authorization
 
   check('Advanced Drive API', () => {
-    const folder = DriveApp.getFolderById(VIDEOS_FOLDER_ID);
+    const folder = DriveApp.getFolderById(
+      installationConfig.VIDEOS_FOLDER_ID
+    );
     const files = folder.getFiles();
 
     if (!files.hasNext()) {
@@ -471,7 +588,7 @@ function runCourseReadinessCheck() {
   // 7.1. Verification Web App
   check('Verification Web App', () => {
     const response = UrlFetchApp.fetch(
-      VERIFICATION_WEB_APP_URL,
+      installationConfig.VERIFICATION_WEB_APP_URL,
       {
         muteHttpExceptions: true,
         followRedirects: true
@@ -492,40 +609,44 @@ function runCourseReadinessCheck() {
   Logger.log('');
   Logger.log('--------------- RESULTS ---------------');
 
-  let passed = 0;
-  let failed = 0;
-
   results.forEach(result => {
     const status = result.passed ? 'PASS' : 'FAIL';
-
-    if (result.passed) {
-      passed++;
-    } else {
-      failed++;
-    }
-
     Logger.log(
       status + ' | ' + result.name + ' | ' + result.detail
     );
   });
 
+  const summary = summarizeCourseReadiness_(results);
   Logger.log('---------------------------------------');
-  Logger.log('Passed: ' + passed);
-  Logger.log('Failed: ' + failed);
+  Logger.log('Passed: ' + summary.passed);
+  Logger.log('Failed: ' + summary.failed);
 
   Logger.log(
-    failed === 0
+    summary.ready
       ? 'COURSE READY'
       : 'COURSE NOT READY'
   );
 
   Logger.log('====================================');
 
+  return summary;
+}
+
+function summarizeCourseReadiness_(results) {
+  const passed = results.filter(result => result.passed).length;
+  const failedChecks = results
+    .filter(result => !result.passed)
+    .map(result => ({
+      name: result.name,
+      reason: result.detail
+    }));
+
   return {
-    ready: failed === 0,
+    ready: failedChecks.length === 0,
     passed: passed,
-    failed: failed,
-    results: results
+    failed: failedChecks.length,
+    results: results,
+    failedChecks: failedChecks
   };
 }
 

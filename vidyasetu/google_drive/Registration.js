@@ -1,6 +1,6 @@
 function getRegistrations() {
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const sheet = spreadsheet.getSheetByName('Form Responses 1');
@@ -96,7 +96,7 @@ function initialiseEnrolmentWithLock_(
   batchId
 ) {
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const sheet = spreadsheet.getSheetByName('Form Responses 1');
@@ -274,7 +274,7 @@ function processGroupRegistrationSubmissionWithLock_(e) {
 
   // Find the group configuration.
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const configSheet = spreadsheet.getSheetByName(
@@ -392,7 +392,7 @@ function processGroupRegistrationSubmissionWithLock_(e) {
 
 function synchronisePaymentStatus() {
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const sheet = spreadsheet.getSheetByName('Form Responses 1');

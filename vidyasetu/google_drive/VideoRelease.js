@@ -161,7 +161,7 @@ function shouldVideoBeAccessible(
  * Video filenames must begin with a number followed by a dash.
  */
 function getCourseVideos() {
-  const folder = DriveApp.getFolderById(VIDEOS_FOLDER_ID);
+  const folder = DriveApp.getFolderById(getInstallationConfigValue_('VIDEOS_FOLDER_ID'));
   const files = folder.getFiles();
 
   const videos = [];

@@ -35,7 +35,7 @@ function sendCourseCompletionNotification_(enrolmentId) {
     }
 
     const spreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
     );
     const sheet = spreadsheet.getSheetByName('Form Responses 1');
     if (!sheet) {
@@ -244,7 +244,7 @@ function getCourseCompletionDecision_(
 
 function hasHistoricalVideoGrant_(enrolmentId) {
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
   const sheet = spreadsheet.getSheetByName('Video Access Log');
   if (!sheet) {

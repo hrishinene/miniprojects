@@ -21,6 +21,23 @@ function runVideoAccessScheduler() {
 
   const permissionsGranted = [];
   const permissionsRevoked = [];
+  const videoProtectionById = {};
+
+  // Protect every discovered video on every scheduler run. This also picks up
+  // videos uploaded since the previous run.
+  videos.forEach(video => {
+    const result = ensureVideoDownloadProtection_(video.id);
+    videoProtectionById[video.id] = result;
+
+    if (!isVideoDownloadProtectionSuccessful_(result)) {
+      failed++;
+      Logger.log(
+        'VIDEO DOWNLOAD PROTECTION FAILED | ' + video.name +
+        ' | File ID: ' + video.id +
+        ' | ' + result.error
+      );
+    }
+  });
 
   enrolments.forEach(enrolment => {
     if (!enrolment.enrolmentId) {
@@ -32,6 +49,30 @@ function runVideoAccessScheduler() {
 
     videos.forEach(video => {
       try {
+        const protection = videoProtectionById[video.id];
+        if (!isVideoDownloadProtectionSuccessful_(protection)) {
+          const accessDecision = shouldVideoBeAccessible(
+            enrolment,
+            video.videoNumber,
+            now
+          );
+
+          if (shouldSkipVideoAccessGrant_(
+            accessDecision.expectedAccess,
+            protection
+          )) {
+            failed++;
+            enrolmentProcessingFailed = true;
+            Logger.log(
+              'ACCESS GRANT SKIPPED | ' + enrolment.enrolmentId +
+              ' | ' + video.name +
+              ' | File ID: ' + video.id +
+              ' | ' + protection.error
+            );
+            return;
+          }
+        }
+
         const result = reconcileEnrolmentVideoAccess(
           enrolment.enrolmentId,
           video.videoNumber,

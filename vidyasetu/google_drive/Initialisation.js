@@ -10,7 +10,7 @@ function initialiseCourse() {
 
   try {
     const spreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
     );
     const registrationSheet = spreadsheet.getSheetByName(
       'Form Responses 1'

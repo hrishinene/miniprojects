@@ -9,7 +9,7 @@ function recordVideoAccessGranted_(
   videoFileId
 ) {
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const sheet = spreadsheet.getSheetByName('Video Access Log');
@@ -132,7 +132,7 @@ function recordVideoAccessRevoked_(
   videoNumber
 ) {
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const sheet = spreadsheet.getSheetByName('Video Access Log');
@@ -224,7 +224,7 @@ function recordVideoNotificationStatus_(
   }
 
   const spreadsheet = SpreadsheetApp.openById(
-    REGISTRATION_SPREADSHEET_ID
+    getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
   );
 
   const sheet = spreadsheet.getSheetByName('Video Access Log');

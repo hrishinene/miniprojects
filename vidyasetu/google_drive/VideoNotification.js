@@ -22,7 +22,7 @@ function prepareVideoNotificationEmail_(enrolmentId, videoNumber) {
 
   // Find the requested video file.
   const settingsFile = DriveApp.getFileById(
-    COURSE_SETTINGS_SPREADSHEET_ID
+    getInstallationConfigValue_('COURSE_SETTINGS_SPREADSHEET_ID')
   );
 
   const parents = settingsFile.getParents();
@@ -142,7 +142,7 @@ function sendVideoAvailabilityNotification_(
   try {
     // Read the corresponding access log record.
     const spreadsheet = SpreadsheetApp.openById(
-      REGISTRATION_SPREADSHEET_ID
+      getInstallationConfigValue_('REGISTRATION_SPREADSHEET_ID')
     );
 
     const sheet = spreadsheet.getSheetByName('Video Access Log');

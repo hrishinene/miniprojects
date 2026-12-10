@@ -1,6 +1,6 @@
 function getCourseConfiguration() {
   const spreadsheet = SpreadsheetApp.openById(
-    COURSE_SETTINGS_SPREADSHEET_ID
+    getInstallationConfigValue_('COURSE_SETTINGS_SPREADSHEET_ID')
   );
   const settingsSheet = spreadsheet.getSheetByName('Settings');
 
@@ -58,12 +58,8 @@ function getCourseConfiguration() {
     throw new Error('Maximum verification attempts must be at least 1.');
   }
 
-  if (!VERIFICATION_WEB_APP_URL) {
-    throw new Error('Verification Web App URL is missing from InstallationConfig.gs.');
-  }
-
   const verificationUrl = normalizeWebAppUrl_(
-    VERIFICATION_WEB_APP_URL
+    getInstallationConfigValue_('VERIFICATION_WEB_APP_URL')
   );
   settings['Verification Web App URL'] = verificationUrl;
   return settings;

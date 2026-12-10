@@ -1,5 +1,171 @@
 
 /**
+ * Ensures a video is protected from reader download, print and copy options.
+ * Uses the Drive API v3 itemDownloadRestriction field.
+ *
+ * @param {string} videoFileId
+ * @return {{success: boolean, videoFileId: string, error: (string|undefined)}}
+ */
+function ensureVideoDownloadProtection_(videoFileId) {
+  try {
+    return ensureVideoDownloadProtectionWithApi_(videoFileId, Drive.Files);
+  } catch (error) {
+    return {
+      success: false,
+      videoFileId: videoFileId || '',
+      error: error && error.message ? error.message : String(error)
+    };
+  }
+}
+
+/**
+ * API-injected implementation so the decision logic can be tested without
+ * accessing Google Drive.
+ */
+function ensureVideoDownloadProtectionWithApi_(videoFileId, filesApi) {
+  if (!videoFileId) {
+    return {
+      success: false,
+      videoFileId: videoFileId || '',
+      error: 'Video file ID is required.'
+    };
+  }
+
+  const fields =
+    'id,name,downloadRestrictions,capabilities(canChangeItemDownloadRestriction)';
+
+  try {
+    let file = filesApi.get(videoFileId, { fields: fields });
+    const directRestriction = file.downloadRestrictions &&
+      file.downloadRestrictions.itemDownloadRestriction;
+    const effectiveRestriction = file.downloadRestrictions &&
+      file.downloadRestrictions.effectiveDownloadRestrictionWithContext;
+    const directEnabled = hasReaderDownloadRestriction_(directRestriction);
+    const effectiveEnabled =
+      hasReaderDownloadRestriction_(effectiveRestriction);
+
+    if (directEnabled && effectiveEnabled) {
+      return {
+        success: true,
+        videoFileId: videoFileId,
+        videoName: file.name || '',
+        alreadyEnabled: true,
+        directEnabled: true,
+        effectiveEnabled: true
+      };
+    }
+
+    // A shared-drive or organization restriction can already protect readers.
+    // Do not fail if the caller cannot add a redundant item-level restriction.
+    if (
+      effectiveEnabled &&
+      !(file.capabilities &&
+        file.capabilities.canChangeItemDownloadRestriction === true)
+    ) {
+      return {
+        success: true,
+        videoFileId: videoFileId,
+        videoName: file.name || '',
+        alreadyEnabled: true,
+        directEnabled: directEnabled,
+        effectiveEnabled: true
+      };
+    }
+
+    if (directEnabled && !effectiveEnabled) {
+      return {
+        success: false,
+        videoFileId: videoFileId,
+        videoName: file.name || '',
+        error: 'The direct reader restriction is set, but the effective reader restriction is not enabled.'
+      };
+    }
+
+    if (!file.capabilities ||
+        file.capabilities.canChangeItemDownloadRestriction !== true) {
+      return {
+        success: false,
+        videoFileId: videoFileId,
+        videoName: file.name || '',
+        error: 'The executing account cannot change this video\'s download restriction.'
+      };
+    }
+
+    // Preserve any existing item-level restriction fields while enabling the
+    // reader restriction; no other file metadata is included in the update.
+    const itemDownloadRestriction = Object.assign(
+      {},
+      directRestriction || {},
+      { restrictedForReaders: true }
+    );
+
+    filesApi.update(
+      {
+        downloadRestrictions: {
+          itemDownloadRestriction: itemDownloadRestriction
+        }
+      },
+      videoFileId,
+      null,
+      { fields: fields }
+    );
+
+    file = filesApi.get(videoFileId, { fields: fields });
+    const verifiedDirect = hasReaderDownloadRestriction_(
+      file.downloadRestrictions &&
+      file.downloadRestrictions.itemDownloadRestriction
+    );
+    const verifiedEffective = hasReaderDownloadRestriction_(
+      file.downloadRestrictions &&
+      file.downloadRestrictions.effectiveDownloadRestrictionWithContext
+    );
+
+    if (!verifiedDirect || !verifiedEffective) {
+      return {
+        success: false,
+        videoFileId: videoFileId,
+        videoName: file.name || '',
+        error: 'Download restriction update did not verify: direct=' +
+          verifiedDirect + ', effective=' + verifiedEffective + '.'
+      };
+    }
+
+    return {
+      success: true,
+      videoFileId: videoFileId,
+      videoName: file.name || '',
+      alreadyEnabled: false,
+      directEnabled: true,
+      effectiveEnabled: true
+    };
+  } catch (error) {
+    return {
+      success: false,
+      videoFileId: videoFileId,
+      error: error && error.message ? error.message : String(error)
+    };
+  }
+}
+
+function hasReaderDownloadRestriction_(restriction) {
+  return Boolean(
+    restriction &&
+    restriction.restrictedForReaders === true
+  );
+}
+
+function isVideoDownloadProtectionSuccessful_(result) {
+  return Boolean(result && result.success === true);
+}
+
+function shouldSkipVideoAccessGrant_(expectedAccess, protectionResult) {
+  return (
+    expectedAccess === true &&
+    !isVideoDownloadProtectionSuccessful_(protectionResult)
+  );
+}
+
+/**
  * Grant viewer access to one video for an enrolment.
  * Uses Advanced Drive API to suppress Google's notification email.
  *
@@ -27,7 +193,7 @@ function grantVideoAccess(enrolmentId, videoNumber) {
 
   // Locate the course folder.
   const settingsFile = DriveApp.getFileById(
-    COURSE_SETTINGS_SPREADSHEET_ID
+    getInstallationConfigValue_('COURSE_SETTINGS_SPREADSHEET_ID')
   );
 
   const parents = settingsFile.getParents();
@@ -70,6 +236,15 @@ function grantVideoAccess(enrolmentId, videoNumber) {
   if (matchCount > 1) {
     throw new Error(
       'Multiple videos found with prefix: ' + prefix
+    );
+  }
+
+  const protection = ensureVideoDownloadProtection_(videoFile.getId());
+  if (!isVideoDownloadProtectionSuccessful_(protection)) {
+    throw new Error(
+      'Cannot grant video access because download protection failed for ' +
+      videoFile.getName() + ' (' + videoFile.getId() + '): ' +
+      protection.error
     );
   }
 
@@ -141,7 +316,7 @@ function revokeVideoAccess(enrolmentId, videoNumber) {
 
   // Locate the course folder.
   const settingsFile = DriveApp.getFileById(
-    COURSE_SETTINGS_SPREADSHEET_ID
+    getInstallationConfigValue_('COURSE_SETTINGS_SPREADSHEET_ID')
   );
 
   const parents = settingsFile.getParents();
@@ -263,7 +438,7 @@ function checkVideoAccess(enrolmentId, videoNumber) {
   }
 
   const courseFolder = DriveApp.getFolderById(
-    DriveApp.getFileById(COURSE_SETTINGS_SPREADSHEET_ID)
+    DriveApp.getFileById(getInstallationConfigValue_('COURSE_SETTINGS_SPREADSHEET_ID'))
       .getParents()
       .next()
       .getId()
