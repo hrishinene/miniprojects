@@ -16,21 +16,20 @@ Create an independent course from the VidyaSetu Template, configure its resource
 
 ## 2. Create the Course Using Copier
 
-The standalone VidyaSetu Copier Apps Script project defines `createCourse(courseName)` in `copier/Code.gs`.
+The standalone VidyaSetu Copier Apps Script project defines `createCourse(courseName)` in `Code.gs`.
 
-Because the Apps Script Run interface does not accept function arguments, the temporary course-specific wrapper in `copier/Code.gs` must call `createCourse('Exact Course Name')` with the intended exact course name.
+The existing wrapper function at the bottom of `Code.gs` is `runDemo2Creation()`. It currently calls `createCourse('Demo2-Course')`. Before creating a different course, update the course name in this existing wrapper to the exact intended course name.
 
-The current Copier source also contains `runDemo2Creation()` in `copier/Code.gs`, which is hardcoded to `Demo2-Course`. Do not select that Demo-specific wrapper when creating a different course; add and select a new course-specific wrapper for the exact intended course name.
+Do not leave the hardcoded `Demo2-Course` name in the wrapper when creating a different course. The existing `runDemo2Creation()` wrapper is the function to run after updating its course name.
 
 - [ ] **ACTION:** Open the standalone VidyaSetu Copier Apps Script project.
-- [ ] **ACTION:** Add the temporary wrapper to `copier/Code.gs`.
-- [ ] **ACTION:** Save the temporary wrapper, select it in the Apps Script editor, and run it.
+- [ ] **ACTION:** In `Code.gs`, update the course name used by the existing `runDemo2Creation()` wrapper to the exact intended course name.
+- [ ] **ACTION:** Save `Code.gs`, select `runDemo2Creation()` in the Apps Script editor, and run it.
 - [ ] **ACTION:** Authorise the Copier if prompted.
 - **VERIFY:** Review the execution log and returned folder, asset IDs, and URLs.
 - **VERIFY:** Confirm that the course folder was created under `Courses/` and contains `Course Settings`, `Flexible Registration`, `Group Registration`, and an initially empty `Videos` folder.
 - **VERIFY:** Confirm that none of the copied assets has a `Copy of` prefix.
 - **VERIFY:** In the copied Course Settings `Settings` tab, confirm the five Copier-populated IDs listed in Section 3.
-- [ ] **ACTION:** Remove the temporary wrapper from `copier/Code.gs` after the course is created.
 
 **Important:** If creation fails after the course folder is created, inspect that folder and its contents before retrying. The Copier does not automatically roll back or clean up a partial course.
 
@@ -54,7 +53,6 @@ The Copier writes these values for the new course:
 - **VERIFY:** Confirm the Course Settings spreadsheet, both Forms, and Videos folder are in the new course folder.
 - **VERIFY:** Confirm the copied Course Settings spreadsheet has its own bound Apps Script project.
 - [ ] **ACTION:** Rename that bound Apps Script project to `VidyaSetu [Course Name]`.
-- [ ] **ACTION:** Record the course-specific Apps Script Script ID.
 - **VERIFY:** Inspect the folder for unexpected additional `Copy of ...` Forms. Do not delete unexplained copies until their origin and dependencies are understood.
 
 ## 4. Create Registration and Link Both Forms
@@ -69,7 +67,7 @@ The Copier does not create the Registration spreadsheet. Both Forms must send re
 - **VERIFY:** Confirm a separate Group Registration response tab was created and record its exact name.
 - [ ] **ACTION:** In Course Settings → `Settings`, enter the Registration spreadsheet ID in `REGISTRATION_SPREADSHEET_ID`.
 
-Do not manually create response tabs or add system headers. `initialiseCourse()` in `google_drive/Initialisation.js` creates the support structure and appends missing system headers without clearing response data.
+Do not manually create response tabs or add system headers. `initialiseCourse()` in `Initialisation.js` creates the support structure and appends missing system headers without clearing response data.
 
 ## 5. Complete Course Settings
 
@@ -84,7 +82,7 @@ In Course Settings → `Settings`, complete the following course-specific values
 
 Demo Course used Registration Mode `Both`, a 48-hour viewing duration, a 24-hour release interval, first release at 23:00, and `Asia/Kolkata`. Use the values approved for the new course rather than copying these defaults without review.
 
-The administrator enters installation values in the `Settings` tab; do not edit `InstallationConfig.js` or Script Properties manually. During initialization, `courseInitialization()` in `google_drive/Installation.js` calls `bootstrapInstallationConfig()` from `google_drive/InstallationProperties.js`. Bootstrap reads the bound Course Settings spreadsheet’s `Settings` tab, validates its installation values and stores them in Script Properties.
+The administrator enters installation values in the `Settings` tab; do not edit `InstallationConfig.js` or Script Properties manually. During initialization, `courseInitialization()` in `Installation.js` calls `bootstrapInstallationConfig()` from `InstallationProperties.js`. Bootstrap reads the bound Course Settings spreadsheet’s `Settings` tab, validates its installation values and stores them in Script Properties.
 
 ## 6. Deploy the Verification Web App
 
@@ -96,7 +94,7 @@ The administrator enters installation values in the `Settings` tab; do not edit 
 **When updating the Web App later:** Saving source does not update an existing deployment.
 
 - [ ] **ACTION:** Use Deploy → Manage deployments, edit the existing Web App deployment, select New version, and deploy while preserving its URL and settings.
-- [ ] **ACTION:** If the URL changes, update `VERIFICATION_WEB_APP_URL` in `Settings` and run `courseInitialization()` from `google_drive/Installation.js` again so Script Properties are refreshed.
+- [ ] **ACTION:** If the URL changes, update `VERIFICATION_WEB_APP_URL` in `Settings` and run `courseInitialization()` from `Installation.js` again so Script Properties are refreshed.
 - **VERIFY:** Confirm the intended verification workflow can still reach the updated deployment.
 
 ## 7. Upload and Name Course Videos
@@ -112,22 +110,22 @@ The scheduler protects discovered videos on each run, including newly uploaded f
 
 ## 8. Initialise the Course
 
-The main administrator-operated setup entry point is `courseInitialization()` from `google_drive/Installation.js`. It calls `bootstrapInstallationConfig()` from `google_drive/InstallationProperties.js`, `initialiseCourse()` from `google_drive/Initialisation.js`, the trigger installers in `google_drive/Installation.js`, and `runCourseReadinessCheck()` from `google_drive/CourseReadiness.js` as part of its workflow.
+The main administrator-operated setup entry point is `courseInitialization()` from `Installation.js`. It calls `bootstrapInstallationConfig()` from `InstallationProperties.js`, `initialiseCourse()` from `Initialisation.js`, the trigger installers in `Installation.js`, and `runCourseReadinessCheck()` from `CourseReadiness.js` as part of its workflow.
 
-Do not separately run `bootstrapInstallationConfig()` from `google_drive/InstallationProperties.js`, `initialiseCourse()` from `google_drive/Initialisation.js`, `installRegistrationTrigger()` from `google_drive/Installation.js`, or `installSchedulerTrigger()` from `google_drive/Installation.js` during course setup. `courseInitialization()` from `google_drive/Installation.js` calls them internally.
+Do not separately run `bootstrapInstallationConfig()` from `InstallationProperties.js`, `initialiseCourse()` from `Initialisation.js`, `installRegistrationTrigger()` from `Installation.js`, or `installSchedulerTrigger()` from `Installation.js` during course setup. `courseInitialization()` from `Installation.js` calls them internally.
 
 | Function | Source file | Role |
 |---|---|---|
-| `courseInitialization()` | `google_drive/Installation.js` | Administrator-run main setup function |
-| `bootstrapInstallationConfig()` | `google_drive/InstallationProperties.js` | Called internally to load Settings into Script Properties |
-| `initialiseCourse()` | `google_drive/Initialisation.js` | Called internally to create/complete spreadsheet structure |
-| `installRegistrationTrigger()` | `google_drive/Installation.js` | Called internally after prerequisites pass |
-| `installSchedulerTrigger()` | `google_drive/Installation.js` | Called internally after prerequisites pass |
-| `runCourseReadinessCheck()` | `google_drive/CourseReadiness.js` | Called internally; also available as a separate diagnostic |
+| `courseInitialization()` | `Installation.js` | Administrator-run main setup function |
+| `bootstrapInstallationConfig()` | `InstallationProperties.js` | Called internally to load Settings into Script Properties |
+| `initialiseCourse()` | `Initialisation.js` | Called internally to create/complete spreadsheet structure |
+| `installRegistrationTrigger()` | `Installation.js` | Called internally after prerequisites pass |
+| `installSchedulerTrigger()` | `Installation.js` | Called internally after prerequisites pass |
+| `runCourseReadinessCheck()` | `CourseReadiness.js` | Called internally; also available as a separate diagnostic |
 
 ### Flexible-only mode
 
-- [ ] **ACTION:** Run `courseInitialization()` from `google_drive/Installation.js` once all values and Form links above are ready.
+- [ ] **ACTION:** Run `courseInitialization()` from `Installation.js` once all values and Form links above are ready.
 - **VERIFY:** Confirm initialization proceeds without any Group Configuration data row.
 - **VERIFY:** Review the returned status, execution log, and readiness results.
 
@@ -135,7 +133,7 @@ Flexible-only mode does not require a group configuration row. Flexible Form and
 
 ### Group or Both mode — first pass
 
-- [ ] **ACTION:** Run `courseInitialization()` from `google_drive/Installation.js` after the Forms are linked and the Settings values are complete.
+- [ ] **ACTION:** Run `courseInitialization()` from `Installation.js` after the Forms are linked and the Settings values are complete.
 - **VERIFY:** Confirm `Form Responses 1` system headers, `Group Configuration`, and `Video Access Log` were prepared.
 - **VERIFY:** If there is no group row yet, confirm the returned status is `GROUP_CONFIGURATION_REQUIRED`. This means the initial structure was created, but group setup is required; trigger installation is not attempted on that run.
 
@@ -156,7 +154,7 @@ Add a row in the Registration spreadsheet’s `Group Configuration` tab:
 
 ### Group or Both mode — second pass
 
-- [ ] **ACTION:** Run `courseInitialization()` from `google_drive/Installation.js` again.
+- [ ] **ACTION:** Run `courseInitialization()` from `Installation.js` again.
 - **VERIFY:** Confirm the configured group and its Form/response sheet pass validation, and `Processed` exists in the group response tab.
 - **VERIFY:** Confirm registration and scheduler trigger installation completed and review the readiness outcome below.
 
@@ -164,8 +162,8 @@ The two runs have different purposes: the first creates the support structure ne
 
 The trigger installers handle their triggers separately:
 
-- `installRegistrationTrigger()` in `google_drive/Installation.js` leaves a single trigger untouched when its handler, Registration spreadsheet source, and form-submit event are correct. If the handler has duplicate or incorrect triggers, it preserves a correct one when available; otherwise it creates a correct replacement before deleting the other triggers for that handler.
-- `installSchedulerTrigger()` in `google_drive/Installation.js` keeps one existing clock trigger and removes other triggers for that handler. If no clock trigger exists, it creates a five-minute trigger before removing other triggers for that handler. Apps Script does not expose the interval of an existing clock trigger, so the installer cannot verify or correct that interval.
+- `installRegistrationTrigger()` in `Installation.js` leaves a single trigger untouched when its handler, Registration spreadsheet source, and form-submit event are correct. If the handler has duplicate or incorrect triggers, it preserves a correct one when available; otherwise it creates a correct replacement before deleting the other triggers for that handler.
+- `installSchedulerTrigger()` in `Installation.js` keeps one existing clock trigger and removes other triggers for that handler. If no clock trigger exists, it creates a five-minute trigger before removing other triggers for that handler. Apps Script does not expose the interval of an existing clock trigger, so the installer cannot verify or correct that interval.
 
 ### Verify the Web App after initialization
 
@@ -177,29 +175,29 @@ After `courseInitialization()` has bootstrapped Script Properties, test that the
 
 ### Initialization outcomes
 
-- `GROUP_CONFIGURATION_REQUIRED` — initial structure was created, but Group or Both mode needs at least one complete group configuration with Status exactly `Open`; add it and run `courseInitialization()` in `google_drive/Installation.js` again.
+- `GROUP_CONFIGURATION_REQUIRED` — initial structure was created, but Group or Both mode needs at least one complete group configuration with Status exactly `Open`; add it and run `courseInitialization()` in `Installation.js` again.
 - `INITIALIZED_NOT_READY` — initialization and trigger installation succeeded, but one or more readiness checks failed. Missing videos, missing download protection, or another operational prerequisite can cause this result. Review the returned failed checks and logs.
 - `COURSE_READY` — all readiness checks passed.
-- `INITIALIZATION_FAILED` — a configuration or setup error stopped initialization before it completed. Trigger installation may have partially succeeded, and an already installed trigger is not rolled back. Before retrying, inspect `triggerInstallations` in the returned result and review the execution log; then correct the reported issue and run `courseInitialization()` in `google_drive/Installation.js` again.
+- `INITIALIZATION_FAILED` — a configuration or setup error stopped initialization before it completed. Trigger installation may have partially succeeded, and an already installed trigger is not rolled back. Before retrying, inspect `triggerInstallations` in the returned result and review the execution log; then correct the reported issue and run `courseInitialization()` in `Installation.js` again.
 
 ## 9. Readiness Check
 
-`courseInitialization()` from `google_drive/Installation.js` runs `runCourseReadinessCheck()` from `google_drive/CourseReadiness.js` automatically after setup and trigger installation.
+`courseInitialization()` from `Installation.js` runs `runCourseReadinessCheck()` from `CourseReadiness.js` automatically after setup and trigger installation.
 
 The readiness check covers installation values, course settings, Settings and Registration spreadsheets, required Registration headers, Video Access Log, video folder/files, video download protection, Flexible Form destination and response headers, Group Configuration when Group or Both mode is selected, trigger presence, email authorization, Advanced Drive API access, and Verification Web App response.
 
 - **VERIFY:** Review the readiness summary and failed check names/reasons returned by initialization.
-- [ ] **ACTION:** If you need a separate diagnostic run, run `runCourseReadinessCheck()` from `google_drive/CourseReadiness.js`.
+- [ ] **ACTION:** If you need a separate diagnostic run, run `runCourseReadinessCheck()` from `CourseReadiness.js`.
 - **VERIFY:** Confirm the separate diagnostic run reports `COURSE READY` before opening the course for registrations.
 
 Readiness is diagnostic; it does not configure Settings, link Forms, install the Web App deployment, upload videos, or fix failed checks. The check requires course videos and effective download protection to report fully ready.
 
 ## 10. Verify Trigger Installation
 
-The registration and scheduler trigger installers are called automatically by `courseInitialization()` from `google_drive/Installation.js`; do not run them separately during this workflow.
+The registration and scheduler trigger installers are called automatically by `courseInitialization()` from `Installation.js`; do not run them separately during this workflow.
 
-- **VERIFY:** Confirm a registration form-submit trigger is attached to the configured Registration spreadsheet and uses `handleRegistrationSubmission()` from `google_drive/Registration.js`.
-- **VERIFY:** Confirm one time-driven trigger exists for `runVideoAccessScheduler()` from `google_drive/Scheduler.js`.
+- **VERIFY:** Confirm a registration form-submit trigger is attached to the configured Registration spreadsheet and uses `handleRegistrationSubmission()` from `Registration.js`.
+- **VERIFY:** Confirm one time-driven trigger exists for `runVideoAccessScheduler()` from `Scheduler.js`.
 - **VERIFY:** For a newly created scheduler trigger, the installer creates a five-minute trigger. For a pre-existing clock trigger, the installer cannot verify its interval and reports that limitation.
 - [ ] **ACTION:** If you must confirm the interval of a pre-existing trigger, inspect its configuration in Apps Script.
 
@@ -207,7 +205,7 @@ Triggers are installed in the new course’s bound project, not in the Template 
 
 ## 11. Functional Testing
 
-**Important:** Testing must use designated test registrations, distinct test email addresses, and course videos approved for testing. Some helpers in `google_drive/Test.js` modify the explicitly selected registration row, access log, or Drive permission, and email helpers can send email. Review a helper’s required arguments before running it, and never target an ordinary participant by mistake.
+**Important:** Testing must use designated test registrations, distinct test email addresses, and course videos approved for testing. Some helpers in `Test.js` modify the explicitly selected registration row, access log, or Drive permission, and email helpers can send email. Review a helper’s required arguments before running it, and never target an ordinary participant by mistake.
 
 ### Flexible Registration
 
@@ -219,7 +217,7 @@ Triggers are installed in the new course’s bound project, not in the Template 
 ### Manual Payment Approval and Video Access
 
 - [ ] **ACTION:** An administrator sets PaymentVerified to `TRUE` for the test enrolment after confirming payment.
-- **VERIFY:** Confirm the five-minute scheduler processes the eligible enrolment. The scheduler function is `runVideoAccessScheduler()` in `google_drive/Scheduler.js`.
+- **VERIFY:** Confirm the five-minute scheduler processes the eligible enrolment. The scheduler function is `runVideoAccessScheduler()` in `Scheduler.js`.
 - **VERIFY:** Confirm Viewer access is granted only after download protection succeeds, the Video Access Log records the grant, and the student and support notifications behave as configured.
 - **VERIFY:** Confirm the student can play the video in Drive and normal download, print, and copy options are disabled.
 
@@ -238,8 +236,8 @@ Triggers are installed in the new course’s bound project, not in the Template 
 
 ### Course Completion Email — Standalone Test
 
-- [ ] **ACTION:** Set `COURSE_COMPLETION_TEST_RECIPIENT` in `google_drive/Test.js` to the intended test address.
-- [ ] **ACTION:** Run `testCourseCompletionEmail()` from `google_drive/Test.js` manually.
+- [ ] **ACTION:** Set `COURSE_COMPLETION_TEST_RECIPIENT` in `Test.js` to the intended test address.
+- [ ] **ACTION:** Run `testCourseCompletionEmail()` from `Test.js` manually.
 - **VERIFY:** Confirm exactly one email arrives, and check its subject, participant name, course name, organisation name, logo if configured, and formatting.
 - **VERIFY:** Confirm the email uses the current course settings.
 
@@ -264,11 +262,11 @@ The scheduler automatically sends a single course completion email per eligible 
 - **VERIFY:** Registration exists, both Forms use it, and course-specific Settings are complete.
 - **VERIFY:** The Verification Web App is deployed from the course-bound project and the `/exec` URL is stored in Settings.
 - **VERIFY:** Videos are uploaded, numbered, and protected against reader download.
-- **VERIFY:** `courseInitialization()` from `google_drive/Installation.js` completed, triggers are present, and readiness reports `COURSE_READY`.
+- **VERIFY:** `courseInitialization()` from `Installation.js` completed, triggers are present, and readiness reports `COURSE_READY`.
 - **VERIFY:** Flexible and, where enabled, Group registration were tested end to end, including email verification and administrator payment approval.
 - **VERIFY:** Video access, notification, playback, expiry, revocation, and completion email behavior were reviewed with designated test accounts.
 - [ ] **ACTION:** Set the approved Course Status and authorize opening registration.
-- [ ] **ACTION:** Record administrator sign-off and the course Script ID in the course operations record.
+- [ ] **ACTION:** Record administrator sign-off in the course operations record.
 
 ---
 
